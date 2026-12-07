@@ -1,0 +1,7 @@
+# Working on SynapseFacilitator
+
+- This is an instructor-led simulator. Use only fictional scenarios, patients and identifiers. Keep learner projections separate from instructor truth; enforce role and session scope in rules and backend, not just UI. Do not loosen a rule to unblock a client write. Follow [SECURITY_FOUNDATION.md](docs/SECURITY_FOUNDATION.md).
+- Preserve the authoritative event contract, deterministic replay, idempotency and single active persistence gateway. Do not introduce dual writes or a live migration implicitly. See [the session core](docs/AUTHORITATIVE_SESSION_CORE.md) and [device event contract](docs/DEVICE_EVENT_CONTRACT.md).
+- Production fails closed without Portal entitlement. Use [the bridge runbook](BRIDGE_DEPLOYMENT.md) for connected launch, revalidation and revocation. Keep credentials server-side, and keep local standalone and the demo Firebase project separate from production.
+- Use Node 22, Java 21 and `npm ci`. Run `npm run verify`, `node --test tests/bridge.grant.test.mjs`, and `npm run test:rules`; the last command starts the Firestore emulator for the demo project. Do not count emulator or contract tests as a live end-to-end pass. For access changes, check valid/denied launch, refresh, scope and revocation with synthetic sessions. For UI changes, smoke-test the instructor workflow at a tablet-sized viewport.
+- Only deploy when requested. Identify and verify the exact application revision and live hostname; verify Firestore rules or a related Portal/PPJ release separately when it is in scope.

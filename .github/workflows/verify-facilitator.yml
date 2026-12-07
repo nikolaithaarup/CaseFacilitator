@@ -23,9 +23,14 @@ jobs:
         with:
           node-version: "22"
           cache: npm
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
+        with:
+          distribution: temurin
+          java-version: 21
       - run: npm ci
       - run: npm run typecheck
       - run: npm run lint
       - run: npm test
       - run: node --test tests/bridge.grant.test.mjs
+      - run: npm run test:rules
       - run: npm run build:web
