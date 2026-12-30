@@ -2,6 +2,7 @@ export const SESSION_LIFECYCLES = [
   "PREPARING",
   "OPEN",
   "ACTIVE",
+  "PAUSED",
   "FINISHED",
   "ARCHIVED",
 ] as const;
@@ -11,8 +12,9 @@ export type SessionLifecycle = (typeof SESSION_LIFECYCLES)[number];
 const TRANSITIONS: Record<SessionLifecycle, readonly SessionLifecycle[]> = {
   PREPARING: ["OPEN"],
   OPEN: ["ACTIVE"],
-  ACTIVE: ["FINISHED"],
-  FINISHED: ["ACTIVE", "ARCHIVED"],
+  ACTIVE: ["PAUSED", "FINISHED"],
+  PAUSED: ["ACTIVE", "FINISHED"],
+  FINISHED: ["ARCHIVED"],
   ARCHIVED: [],
 };
 

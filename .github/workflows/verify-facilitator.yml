@@ -11,7 +11,7 @@ permissions:
 
 jobs:
   verify:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 20
     env:
       EXPO_PUBLIC_USE_FIREBASE_EMULATORS: "true"
@@ -29,3 +29,11 @@ jobs:
       - run: npm test
       - run: node --test tests/bridge.grant.test.mjs
       - run: npm run build:web
+      - run: npx playwright install --with-deps chromium webkit
+      - name: Export a separate synthetic test build
+        run: CF_BROWSER_TEST=true npm run build:web
+      - name: Enforce Firestore rules, role isolation and browser workflows
+        run: |
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          export PATH="$JAVA_HOME/bin:$PATH"
+          npm run test:simulation

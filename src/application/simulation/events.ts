@@ -5,6 +5,7 @@ export const AUTHORITATIVE_EVENT_SCHEMA_VERSION = 1 as const;
 
 export type AuthoritativeEventType =
   | "SIMULATION_COMMAND"
+  | "LEARNER_ACTION"
   | "MONITOR_OBSERVATION"
   | "MONITOR_ACTION";
 
