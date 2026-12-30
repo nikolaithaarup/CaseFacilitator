@@ -79,9 +79,11 @@ export function objectives(scenario: CaseScenario, mode: HlrLevel) {
 export function evidence(events: Entry[], actionId: string) {
   const corrected = new Set(events.map(e => e.corrects).filter(Boolean));
   const related = events.filter(e => e.actionId === actionId && !corrected.has(e.eventId) && !e.corrects);
+  const last = related.filter(e => e.assessment).at(-1);
   return {
     observation: related.find(e => !e.assessment),
-    assessment: related.filter(e => e.assessment).at(-1)?.assessment,
+    assessment: last?.assessment,
+    assessor: last?.role,
   };
 }
 

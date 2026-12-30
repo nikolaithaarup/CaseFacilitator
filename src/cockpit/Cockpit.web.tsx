@@ -1,3 +1,4 @@
+import { actionById } from "./actions";
 import { useState } from "react";
 import type { Setup } from "../workflow/types";
 import { da, duration, isClosed, phases, roleNames, type Exercise, type Props } from "./display";
@@ -100,6 +101,16 @@ function Patient({session}: StaffProps) {
       <div key={k}><dt>{k}</dt><dd>{v || "—"}</dd></div>)}</dl>
     <p>BS {da(bs)} mmol/L · Temp. {da(temp)} °C · NRS {da(painNrs)}</p>
     <p>EKG · {session.rhythm ?? "Intet mønster valgt"}</p>
+    {!!scenario.transitions.length && <details>
+      <summary>Aktive scenarieskift ({scenario.transitions.length})</summary>
+      {scenario.transitions.map(t => {
+        const from = scenario.states.find(s => s.id === t.fromStateId);
+        const to = scenario.states.find(s => s.id === t.toStateId);
+        return from && to ? <p key={t.id}>
+          {stateLabel(scenario,from)} · {actionById.get(t.actionId)?.label} → {stateLabel(scenario,to)}
+        </p> : null;
+      })}
+    </details>}
     {patient.extraInfo && <p className="cf-note">{patient.extraInfo}</p>}
     <CaseNotes scenario={scenario}/>
   </section>;
@@ -109,6 +120,7 @@ function Running(props:StaffProps) {
   const {session,view} = props;
   const [tab, select] = useState("register");
   const [showTeam, toggle] = useState(false);
+  const [showPatient, expand] = useState(false);
   const lead = view.role === "INSTRUCTOR_LEAD";
   const monitors = session.members.filter(m => m.role === "MONITOR_DEVICE");
   const latest = session.events.at(-1);
@@ -124,7 +136,9 @@ function Running(props:StaffProps) {
     </div>
     {showTeam && <Participants {...props}/>}
     {session.status === "PAUSED" && <p className="cf-note">Øvelsen er sat på pause. I kan læse loggen og vurdere mål.</p>}
-    <div className="cf-split">
+    <button className="cf-mobile cf-link cf-brief-toggle" aria-expanded={showPatient}
+      onClick={() => expand(!showPatient)}><Icon name="pulse"/> {showPatient ? "Skjul" : "Vis"} patient og ABCDE</button>
+    <div className={showPatient ? "cf-split" : "cf-split cf-collapsed"}>
       <Patient {...props}/>
       <section className="cf-work">
         <div className="cf-choice cf-tabs">
@@ -149,7 +163,7 @@ function Staff(props: StaffProps & {home:Home}) {
   if (isClosed(session)) return <div className="cf-split">
     <section>
       <h2>Debriefing</h2>
-      <small>{session.events.length} registreringer · Gemt {new Date(session.updatedAt).toLocaleString("da-DK")}</small>
+      <small>{session.events.length} registreringer · Bekræftet {new Date(session.updatedAt).toLocaleString("da-DK")}</small>
       <Goals {...props}/>
       <CaseNotes scenario={session.scenario}/>
       <Relay relay={session.relay}/>
@@ -161,7 +175,7 @@ function Staff(props: StaffProps & {home:Home}) {
   const preparing = session.status === "PREPARING" || session.status === "OPEN";
   return <>
     <VitalStrip values={session.patient.vitals}/>
-    {preparing ? <div className="cf-split">
+    {preparing ? <div className="cf-split cf-preparing">
       <Patient {...props}/>
       <section className="cf-work">
         <h2>{session.status === "OPEN" ? "Klar til start" : "Klargøring"}</h2>

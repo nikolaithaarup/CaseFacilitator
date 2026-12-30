@@ -119,7 +119,7 @@ export function Library(props: LibraryProps) {
       <section className="cf-results">
         <div className="cf-filters">
           <div className="cf-row">
-            <Search name="case-search" value={query} change={setQuery} hint="Søg efter case, symptom eller mål"/>
+            <Search name="case-search" value={query} change={setQuery} hint="Søg i cases"/>
             <select aria-label="Sværhedsgrad" value={difficulty} onChange={e => setDifficulty(e.target.value)}>
               <option value="">Alle niveauer</option>
               {["Niveau 1","Niveau 2","Niveau 3","Ikke angivet"].map(v => <option key={v}>{v}</option>)}

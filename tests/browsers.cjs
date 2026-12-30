@@ -83,7 +83,7 @@ async function run(name,browserType,connected){
     await lead.getByTestId('pause').waitFor()
     await click(learner,'action-A_JAW_CHIN_LIFT')
     await learner.locator('.cf-recent').getByText(/Kæbeløft/).waitFor()
-    await lead.getByText(/Kæbeløft/).last().waitFor()
+    await lead.locator('.cf-last').getByText(/Kæbeløft/).waitFor()
     await shot(lead,'03-run')
     assert.doesNotMatch(await learner.locator('body').innerText(),/STEMI|S_GOOD|S_BAD|SINUS|Vasodilatation/i)
     await button(monitor,'Tænd').click()
@@ -135,6 +135,9 @@ async function run(name,browserType,connected){
     await monitor.getByText('Afsluttet',{exact:true}).first().waitFor()
     assert.equal(await button(monitor,'Tænd').isDisabled(),true)
     await shot(lead,'06-debrief')
+    await button(lead,'Vis optaget EKG').click()
+    assert.equal(await lead.locator('dialog img').getAttribute('src'),original)
+    await button(lead,'Luk').click()
     if(connected){
       const received=host.ppj.received()
       assert.equal(received.filter(e=>e.observationType==='SHOCK').length,1)

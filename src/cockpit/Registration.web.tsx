@@ -22,7 +22,7 @@ export function Registration({session, view, send, connected, pending}: Props & 
     ? matches([a.group, a.label].join(" "), query)
     : a.group === (group === "ABCDE" ? letter : group)));
   return <>
-    <Search hint="Find handling eller behandling" value={query} change={change} name="action-search"/>
+    <Search hint="Find handling" value={query} change={change} name="action-search"/>
     {!query.trim() && <>
       <div className="cf-row cf-wrap cf-category">
         {groups.map(key => <button key={key} aria-pressed={group===key} onClick={() => setGroup(key)}>{key}</button>)}

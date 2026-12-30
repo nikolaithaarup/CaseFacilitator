@@ -58,7 +58,7 @@ export function Wave(props: Props) {
     const reduced = window.matchMedia("(prefers-reduced-motion: reduce)");
     const draw = (now: number) => {
       frame = requestAnimationFrame(draw);
-      if (now - last < (reduced.matches || !running || !available ? 250 : 1000 / 30)) return;
+      if (now - last < (reduced.matches || !running || !available ? 250 : 1000 / 25)) return;
       last = now;
       const { width, height } = el.getBoundingClientRect();
       if (!width || !height) return;
@@ -79,8 +79,6 @@ export function Wave(props: Props) {
       ctx.lineJoin = "round";
       ctx.lineCap = "round";
       ctx.strokeStyle = color;
-      ctx.shadowBlur = 4;
-      ctx.shadowColor = color + "70";
       ctx.beginPath();
       let penDown = false;
       for (let x = 0; x < width; x += step) {

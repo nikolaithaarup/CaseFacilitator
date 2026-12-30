@@ -151,10 +151,11 @@ export function Workflow({guest=false,join,staffId}:Props){
     window.addEventListener('offline',offline)
     window.addEventListener('online',reconnect)
     document.addEventListener('visibilitychange',visibility)
+    const sequence=seq
     const handles=controllers.current
     return ()=>{
       mounted.current=false
-      ++seq.current
+      ++sequence.current
       handles.forEach(c=>c.abort())
       clearInterval(tick);clearInterval(interval);clearTimeout(timer)
       window.removeEventListener('offline',offline);window.removeEventListener('online',reconnect)

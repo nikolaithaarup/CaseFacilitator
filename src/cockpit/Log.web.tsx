@@ -1,3 +1,4 @@
+import { stateLabel } from "./Editor.web";
 import { useMemo, useState } from "react";
 import { ecgSvg } from "../monitor/signals";
 import type { Entry } from "../workflow/types";
@@ -46,7 +47,10 @@ export function Log({view, session, send, pending, connected}: StaffProps) {
             {excluded ? <><s>{e.label}</s> · Fejlregistreret</> : <strong>{e.label}</strong>}
             {original && <span> · #{original.revision} {original.label}</span>}
             {e.values && <p>{vitalText(e.values)}</p>}
-            {e.stateChange && <p className="cf-accent">Tilstand · {e.stateChange}</p>}
+            {e.stateChange && <p className="cf-accent">Tilstand · {e.stateChange.split(" → ").map(id => {
+              const state = session.scenario.states.find(s => s.id === id);
+              return state ? stateLabel(session.scenario, state) : id;
+            }).join(" → ")}</p>}
             {e.feedback && <p>{e.feedback}</p>}
             {e.trace && <button className="cf-link" onClick={() => setTracing(e)}>Vis optaget EKG</button>}
           </div>
@@ -77,14 +81,14 @@ export function Goals({session, send, connected, pending}: StaffProps) {
       ? "Gennemgå handling, kilde og tidspunkt. Brug din egen vurdering til at vælge, hvad I skal drøfte."
       : "Åben øvelse. Gennemgå de aftalte mål ud fra tidslinjen."}</p>
     {goals.map((goal, i) => {
-      const {observation, assessment} = evidence(session.events, goal.actionId);
+      const {observation, assessment, assessor} = evidence(session.events, goal.actionId);
       const target = goal.recommendedBeforeSec ?? goal.mustBeforeSec;
       return <div key={i} className="cf-goal">
         <b>{goal.importance === "FORBIDDEN" ? "Undgå " : ""}{objectiveText(goal)}</b>
         <p>{observation ? origin(observation) + " · " + duration(observation.elapsedMs) : "Ikke registreret"}
           {target != null && <> · Casemål {duration(target * 1000)}</>}</p>
         <div className="cf-row cf-wrap">
-          <small>Din vurdering</small>
+          <small>Vurdering{assessor && " · " + roleNames[assessor]}</small>
           {canAssess ? <div className="cf-choice">
             <button aria-pressed={assessment === "observed"} data-testid={"assessment-"+goal.actionId}
               disabled={!connected || pending || assessment==="observed"}

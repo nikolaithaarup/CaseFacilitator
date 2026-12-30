@@ -27,7 +27,7 @@ export function Editor({ values, rhythm, onChange, onRhythm, draft }: EditorProp
       {vitalKeys.map(k => <label key={k}>
         <span>{vitalInfo[k][0]} <small>{vitalInfo[k][1]}</small></span>
         <input aria-label={vitalInfo[k][0]} type="number" placeholder={da(values[k])}
-          step={["etco2", "temp", "bs"].includes(k) ? "any" : 1}
+          step={["etco2", "temp", "bs"].includes(k) ? 0.1 : 1}
           min={ranges[k][0]} max={ranges[k][1]} value={draft[k] ?? ""}
           onChange={e => {
             const updated = { ...draft };
