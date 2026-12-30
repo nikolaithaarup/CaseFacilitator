@@ -70,7 +70,7 @@ export function Workflow({guest=false,join,staffId}:Props){
            !['FINISHED','ARCHIVED'].includes(next.session.status))next.invite=previous.invite
       }
       if(next.invite)next.invite.url=new URL(next.invite.url,location.origin).href
-      if(body.command?.type==='join')history.replaceState(null,'',location.pathname+location.search)
+      if(body.command?.type==='join')sessionStorage.removeItem('cf:ticket:'+join)
       contextRef.current=next.session?.sessionId
       last.current=Date.now()
       current.current=next
@@ -118,7 +118,7 @@ export function Workflow({guest=false,join,staffId}:Props){
         sessionStorage.setItem(storeKey,proof.current)
       }
       if(join){
-        const token=location.hash.slice(1)
+        const token=sessionStorage.getItem('cf:ticket:'+join)
         const key='cf:invite:'+join
         let eventId=sessionStorage.getItem(key)
         if(!eventId){eventId=crypto.randomUUID();sessionStorage.setItem(key,eventId)}
@@ -133,12 +133,12 @@ export function Workflow({guest=false,join,staffId}:Props){
     const timer=setTimeout(()=>void boot().catch(()=>setClosed('Denne browser tillader ikke sikker sessionslagring.')),0)
     function poll(){
       const v=current.current
-      if(!v||document.hidden||!navigator.onLine)return
+      if(!v||document.hidden||!navigator.onLine||busy.current)return
       if(v.session)void sendRef.current({sessionId:v.session.sessionId,actor:v.uid,knownRevision:v.session.revision},true)
       else if(Date.now()-last.current>30000)void sendRef.current({actor:v.uid},true)
     }
     function offline(){setConnected(false)}
-    function reconnect(){last.current=0;poll()}
+    function reconnect(){last.current=0;setConnected(false);poll()}
     function visibility(){if(!document.hidden)reconnect()}
     const tick=setInterval(()=>{
       const latest=current.current

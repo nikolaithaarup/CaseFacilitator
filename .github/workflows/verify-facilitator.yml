@@ -29,6 +29,21 @@ jobs:
       - run: npm test
       - run: node --test tests/bridge.grant.test.mjs
       - run: npm run build:web
+
+  simulation:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      EXPO_PUBLIC_USE_FIREBASE_EMULATORS: "true"
+      EXPO_PUBLIC_FIREBASE_EMULATOR_PROJECT_ID: demo-synapse-facilitator
+      EXPO_PUBLIC_FACILITATOR_ALLOW_STANDALONE: "false"
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: "22"
+          cache: npm
+      - run: npm ci
       - run: npx playwright install --with-deps chromium webkit
       - name: Export a separate synthetic test build
         run: CF_BROWSER_TEST=true npm run build:web

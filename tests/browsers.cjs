@@ -3,7 +3,7 @@
 const assert=require('node:assert/strict')
 const fs=require('node:fs')
 const {chromium,webkit}=require('playwright')
-const {serve}=require('../.expo/gw/browser-server.cjs')
+const serve=(...params)=>require('../.expo/gw/browser-server.cjs').serve(...params)
 const target=process.env.CF_REVIEW_URL
 const directory=process.env.CF_EVIDENCE||'.expo/evidence'
 fs.mkdirSync(directory,{recursive:true})
@@ -24,9 +24,12 @@ async function run(name,browserType,connected){
     const context=await browser.newContext({locale:'da-DK',viewport:{width:1180,height:820}})
     const page=await context.newPage()
     pages.push(page)
-    page.setDefaultTimeout(20000)
+    page.setDefaultTimeout(target?45000:20000)
     page.on('pageerror',err=>errors.push(err.message))
-    if(target)await page.goto(target,{waitUntil:'domcontentloaded'})
+    if(target){
+      await page.goto(target,{waitUntil:'domcontentloaded',timeout:60000})
+      if(path===url+'/')return page
+    }
     await page.goto(path)
     return page
   }
@@ -168,4 +171,4 @@ async function main(){
   if(process.env.CF_ENGINE!=='webkit')await run('chromium',chromium,!target)
   if(process.env.CF_ENGINE!=='chromium')await run('webkit',webkit,false)
 }
-main().catch(e=>{console.error(e);process.exitCode=1})
+main().catch(e=>{console.error(String(e).replace(/https?:\/\/\S+/g,'[url]'));process.exitCode=1})
