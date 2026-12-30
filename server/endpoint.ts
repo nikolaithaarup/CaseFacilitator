@@ -46,7 +46,7 @@ export async function endpoint(req:IncomingMessage & {body?:unknown},res:ServerR
       const key=existing??randomBytes(32).toString('hex')
       if(!guest&&!existing)res.setHeader('Set-Cookie','cf_rehearsal='+key+'; Path=/; HttpOnly; SameSite=Strict'+(ephemeral?'; Secure':''))
       identity=guest??{uid:'test_'+createHash('sha256').update(key).digest('hex').slice(0,40),staff:{organisationId:'demo-org',trainingSessionId:'demo-training'}}
-      authorize=async()=>{}
+      authorize=async()=>0
     }else{
       // No automatic migration or fallback to legacy sessions, including in misconfigured previews.
       check(process.env.VERCEL_ENV!=='preview'&&process.env.CF_CANONICAL_ENABLED==='true',503,'Simulationsserveren er ikke aktiveret.')

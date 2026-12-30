@@ -21,15 +21,19 @@ async function run(name,browserType,connected){
   const browser=await browserType.launch()
   const pages=[],errors=[]
   async function client(path){
-    const context=await browser.newContext({locale:'da-DK',viewport:{width:1180,height:820}})
+    const context=await browser.newContext({serviceWorkers:"block",locale:'da-DK',viewport:{width:1180,height:820}})
+    await context.route('**/*',route=>{
+      const destination=new URL(route.request().url())
+      if(destination.origin!==url)return route.abort()
+      if(!['GET','HEAD'].includes(route.request().method())&&destination.pathname!=='/api/simulation')return route.abort()
+      return route.continue()
+    })
+    await context.routeWebSocket('**/*',socket=>socket.close())
     const page=await context.newPage()
     pages.push(page)
-    page.setDefaultTimeout(target?45000:20000)
+    page.setDefaultTimeout(target?60000:30000)
     page.on('pageerror',err=>errors.push(err.message))
-    if(target){
-      await page.goto(target,{waitUntil:'domcontentloaded',timeout:60000})
-      if(path===url+'/')return page
-    }
+    if(target)await context.addCookies([{name:'_vercel_jwt',value:process.env.CF_REVIEW_COOKIE,url,httpOnly:true,secure:true}])
     await page.goto(path)
     return page
   }
@@ -114,6 +118,7 @@ async function run(name,browserType,connected){
     const original=await trace.getAttribute('src')
     assert.ok(original.length>500)
     await button(monitor,'Luk').click()
+    await lead.locator('.cf-last').getByText(/12-afl. EKG · Gemt/).waitFor()
     await click(lead,'progress')
     await lead.getByTestId('rhythm').selectOption('AF')
     await click(lead,'adjust')

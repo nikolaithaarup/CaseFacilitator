@@ -6,7 +6,7 @@ import { elapsed, operate, prepare, summary, type Exercise, type RecordRow } fro
 import { catalogue, check, Denial } from './scenarios'
 import type { Batch, Storage } from './storage'
 
-type Invite={role:Role,expiresAt:number,claimedBy?:string}
+type Invite={role:Role,expiresAt:number,leadVersion:number,claimedBy?:string}
 type Receipt={uid:string,digest:string,revision:number,invite?:Workspace['invite']}
 export interface Identity {
   uid:string
@@ -23,6 +23,8 @@ export interface RequestBody {
 }
 type Result=Workspace & {unchanged?:boolean,ack?:{eventId:string,revision:number,status:'ACCEPTED'|'DUPLICATE'}}
 const sha=(s:string)=>createHash('sha256').update(s).digest('hex')
+const historyPath=(owner:string,organisation:string,training:string)=>
+  'simulationHistory/'+sha(JSON.stringify([owner,organisation,training]))+'/exercises'
 const valid=(s:unknown):s is string=>typeof s==='string'&&/^[a-zA-Z0-9_-]{16,96}$/.test(s)
 const disconnected={connected:false,received:0,pending:0,failed:0}
 export function guestIdentity(proof:string,sessionId?:string):Identity{
@@ -30,7 +32,7 @@ export function guestIdentity(proof:string,sessionId?:string):Identity{
   return {uid:'guest_'+sha(sessionId+'|'+proof).slice(0,40)}
 }
 export interface Authorizer {
-  (tx:Batch,run?:Exercise):Promise<void>
+  (tx:Batch,run?:Exercise):Promise<number>
 }
 
 export async function gateway(store:Storage,identity:Identity,request:RequestBody,authorize:Authorizer,clock=Date.now):Promise<Result>{
@@ -45,7 +47,7 @@ export async function gateway(store:Storage,identity:Identity,request:RequestBod
     check(staff,403)
     return store.run(async tx=>{
       await authorize(tx)
-      const history=(await tx.list<Summary>('simulationHistory/'+uid+'/exercises','updatedAt')).reverse()
+      const history=(await tx.list<Summary>(historyPath(uid,staff.organisationId,staff.trainingSessionId),'updatedAt')).reverse()
       return {uid,role:'INSTRUCTOR_LEAD',catalogue,history,now:clock()}
     })
   }
@@ -55,7 +57,7 @@ export async function gateway(store:Storage,identity:Identity,request:RequestBod
   const truth=root+'/instructorTruth/current'
   const result=await store.run<Result>(async tx=>{
     let run=await tx.read<Exercise>(truth)
-    await authorize(tx,run)
+    const leadVersion=await authorize(tx,run)
     const now=Math.max(clock(),run?.updatedAt??0)
     if(creating){
       check(staff&&eventId===id&&request.sessionId===undefined,403)
@@ -67,6 +69,7 @@ export async function gateway(store:Storage,identity:Identity,request:RequestBod
     if(staff)check(core.organisationId===staff.organisationId&&run.trainingSessionId===staff.trainingSessionId,403)
     const member=core.members[uid]
     if(!joining)check(member?.active,403)
+    if(member&&uid!==core.leadInstructorUid)check(run.admissions[uid]===leadVersion,403)
     if(member)check(member.active&&Boolean(staff)===member.role.startsWith('INSTRUCTOR_'),403)
     const result:Result={uid,role:member?.role,now,catalogue:[],history:[]}
     const presence=root+'/presence/'+uid
@@ -92,11 +95,12 @@ export async function gateway(store:Storage,identity:Identity,request:RequestBod
           check(valid(c.token)&&open,403)
           const ticket=root+'/invitations/'+sha(c.token)
           const invitation=await tx.read<Invite>(ticket)
-          check(invitation&&!invitation.claimedBy&&invitation.expiresAt>now&&!member,403)
+          check(invitation&&invitation.leadVersion===leadVersion&&!invitation.claimedBy&&invitation.expiresAt>now&&!member,403)
           const {role}=invitation
           check(staff?role==='INSTRUCTOR_ASSISTANT':role==='MONITOR_DEVICE'||role==='LEARNER_UNIT',403)
           try{run.core=joinSessionCore(core,{uid,role,active:true,joinedAtEpochMs:now})}
           catch{throw new Denial(409,'Ingen ledige pladser til denne rolle.')}
+          run.admissions[uid]=leadVersion
           tx.put(ticket,{...invitation,claimedBy:uid})
           result.role=role
           label='Tilsluttet · '+uid.slice(-6)
@@ -104,7 +108,7 @@ export async function gateway(store:Storage,identity:Identity,request:RequestBod
           check(member.role==='INSTRUCTOR_LEAD'&&open&&['INSTRUCTOR_ASSISTANT','LEARNER_UNIT','MONITOR_DEVICE'].includes(c.role),403)
           const token=randomBytes(32).toString('base64url')
           const expiresAt=now+10*60*1000
-          tx.put(root+'/invitations/'+sha(token),{role:c.role,expiresAt})
+          tx.put(root+'/invitations/'+sha(token),{role:c.role,expiresAt,leadVersion})
           const role=c.role==='INSTRUCTOR_ASSISTANT'?'assistant':c.role==='LEARNER_UNIT'?'learner':'defib'
           result.invite={role:c.role,expiresAt,url:'/join?sessionId='+id+'&role='+role+'#'+token}
           label='Invitation oprettet · '+({defib:'monitor',learner:'elev',assistant:'assistent'})[role]
@@ -128,7 +132,7 @@ export async function gateway(store:Storage,identity:Identity,request:RequestBod
         tx.put(root+'/events/'+eventId,row)
         tx.put(truth,run)
         tx.put(root,{schemaVersion:1,fictional:true,sessionId:id,revision,createdAt:run.createdAt,updatedAt:now,status:run.core.lifecycle})
-        tx.put('simulationHistory/'+core.leadInstructorUid+'/exercises/'+id,summary(run))
+        tx.put(historyPath(core.leadInstructorUid,core.organisationId,run.trainingSessionId)+'/'+id,summary(run))
         result.ack={eventId,revision,status:'ACCEPTED'}
       }
     }

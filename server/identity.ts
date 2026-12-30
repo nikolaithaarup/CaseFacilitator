@@ -22,7 +22,7 @@ export function createAuthorizer(identity:Identity,session?:FacilitatorBridgeSes
     check(staff||lead,401)
     const verify=async(userId:string)=>{
       const grant=await tx.read<Grant>('facilitatorAccessGrants/'+userId)
-      check(grant?.active===true&&grant.capability==='INSTRUCTOR'&&['INSTRUCTOR_LEAD','INSTRUCTOR_ASSISTANT'].includes(grant.authorisedRole)&&grant.subjectType==='STAFF'&&
+      check(grant?.active===true&&Number.isSafeInteger(grant.revocationVersion)&&grant.capability==='INSTRUCTOR'&&['INSTRUCTOR_LEAD','INSTRUCTOR_ASSISTANT'].includes(grant.authorisedRole)&&grant.subjectType==='STAFF'&&
         grant.leaseExpiresAt?.toMillis()>Date.now()&&grant.trainingSessionId===grant.facilitatorSessionId&&
         grant.trainingSessionId===(run?.trainingSessionId??staff?.trainingSessionId)&&
         grant.organisationId===(run?.core.organisationId??staff?.organisationId),403)
@@ -35,9 +35,15 @@ export function createAuthorizer(identity:Identity,session?:FacilitatorBridgeSes
       const grant=await verify(uid)
       check(grant.subjectId===session.descriptor.entitlement.subjectId&&grant.accessBinding===session.accessBinding&&
         grant.revocationVersion===session.revocationVersion,403)
-      if(!lead||lead===uid)check(grant.authorisedRole==='INSTRUCTOR_LEAD',403)
+      if(!lead||lead===uid){
+        check(grant.authorisedRole==='INSTRUCTOR_LEAD',403)
+        return grant.revocationVersion
+      }
     }
     // A monitor's invitation must not outlive the instructor's grant.
-    if(lead&&lead!==uid)check((await verify(lead)).authorisedRole==='INSTRUCTOR_LEAD',403)
+    check(lead&&lead!==uid,403)
+    const owner=await verify(lead)
+    check(owner.authorisedRole==='INSTRUCTOR_LEAD',403)
+    return owner.revocationVersion
   }
 }

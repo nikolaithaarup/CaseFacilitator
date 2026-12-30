@@ -125,6 +125,30 @@ test("aborted writes roll back start and receipt, lost responses replay once, se
   assert.equal((await db.doc("sessions/" + c.id).get()).exists, false);
 });
 
+test("the same Portal UID cannot list another training session or organisation", async () => {
+  const c = await classroom();
+  const previous = c.lead.session!;
+  for (const scope of [{ ...staff, trainingSessionId: "SIM-new" }, { ...staff, organisationId: "SIM-other" }]) {
+    const entitlement = { ...previous.descriptor.entitlement, ...scope };
+    const session = { ...previous, facilitatorSessionId: scope.trainingSessionId, descriptor: { entitlement } };
+    const next = { ...c.lead, staff: scope, session };
+    await grant(next).update({ ...scope, facilitatorSessionId: scope.trainingSessionId });
+    assert.deepEqual((await c.send(next, {})).history, []);
+    await assert.rejects(c.read(next), { status: 403 });
+  }
+});
+
+test("renewing a revoked lead grant never revives older guest access or tickets", async () => {
+  const c = await classroom();
+  const monitor = await c.admit("MONITOR_DEVICE");
+  const ticket = await c.invite("LEARNER_UNIT");
+  await grant(c.lead).update({ revocationVersion: 2 });
+  await assert.rejects(c.read(monitor), { status: 403 });
+  await assert.rejects(c.join(guestIdentity(randomUUID(), c.id), ticket), { status: 403 });
+  const renewed = { ...c.lead, session: { ...c.lead.session!, revocationVersion: 2 } };
+  assert.equal((await c.read(renewed)).session?.sessionId, c.id);
+});
+
 test("Portal scope, single-use invitations, revocation, expired leases and role changes fail closed", async () => {
   const c = await classroom();
   const assistant = await c.admit("INSTRUCTOR_ASSISTANT");

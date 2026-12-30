@@ -81,7 +81,7 @@ export function Workflow({guest=false,join,staffId}:Props){
       if(!join){
         const key='cf:last:'+next.uid
         if(next.session)sessionStorage.setItem(key,next.session.sessionId)
-        else if(!refresh)sessionStorage.removeItem(key)
+        else if(!refresh&&body.actor)sessionStorage.removeItem(key)
       }
     }catch(error){
       if(!mounted.current||stamp!==seq.current)return

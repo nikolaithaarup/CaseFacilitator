@@ -24,6 +24,7 @@ export interface Exercise {
   updatedAt:number
   runningSince:number|null
   accumulated:number
+  admissions:Record<string,number>
   devices:Record<string,Device>
   rhythm:string|null
 }
@@ -50,7 +51,7 @@ export function prepare(sessionId:string,uid:string,organisationId:string,traini
       members:{[uid]:{uid,role:'INSTRUCTOR_LEAD',active:true,joinedAtEpochMs:now}}
     },
     trainingSessionId,scenario,setup,state:createSimulationState(scenario),revision:0,createdAt:now,updatedAt:now,
-    runningSince:null,accumulated:0,devices:{},rhythm:setup.rhythm??null
+    runningSince:null,accumulated:0,admissions:{},devices:{},rhythm:setup.rhythm??null
   }
 }
 const transitions:Record<string,[Status[],Status,string]>={
