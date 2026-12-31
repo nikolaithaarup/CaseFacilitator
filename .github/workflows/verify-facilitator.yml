@@ -35,6 +35,7 @@ jobs:
         with:
           node-version: "22"
           cache: npm
+      - run: node --test server/portal-*.test.mjs
       - run: npm ci
       - run: npm run typecheck
       - run: npm run lint
