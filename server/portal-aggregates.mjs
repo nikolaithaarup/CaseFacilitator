@@ -8,10 +8,12 @@ const project = "demo-synapse-facilitator";
 const issuer = "urn:synapse:portal:review";
 const audience = "casefacilitator:aggregates:v1";
 
+// One lookahead match prevents passing a truncated count off as an exact total.
+const maxMatches = 10_000;
 async function count(query) {
   try {
-    const value = (await query.count().get()).data().count;
-    return Number.isSafeInteger(value) && value >= 0 ? value : null;
+    const value = (await query.limit(maxMatches + 1).count().get()).data().count;
+    return Number.isSafeInteger(value) && value >= 0 && value <= maxMatches ? value : null;
   } catch {
     return null;
   }

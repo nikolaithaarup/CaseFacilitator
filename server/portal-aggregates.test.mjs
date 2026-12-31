@@ -13,7 +13,9 @@ test("casefacilitator review reads bounded aggregate counters only", async () =>
   const mac = (purpose, text) => createHmac("sha256", key).update(purpose + "\n" + text).digest("hex");
   const calls = [];
   let value = 501;
+  const limits = [];
   const query = {
+    limit: n => { limits.push(n); return query; },
     count: () => ({ get: async () => ({ data: () => ({ count: value, private: "private-fixture" }) }) }),
     where: (...args) => { calls.push(args); return query; },
   };
@@ -43,7 +45,16 @@ test("casefacilitator review reads bounded aggregate counters only", async () =>
   assert.deepEqual(JSON.parse(result.payload).counts, { sessions: 501 });
   assert.doesNotMatch(result.payload, /private-fixture|private|member|patient|joinCode|email|uid/);
   assert.deepEqual(calls, ["simulationSessions"]);
+  assert.deepEqual(limits, Array(1).fill(10_001));
   assert.equal(await run(), null);
+  assert.equal(limits.length, 1);
+  value = 10_000;
+  assert.equal(JSON.parse((await run({ nonce: "c".repeat(48) })).payload).counts.sessions, 10_000);
+  value = 10_001;
+  assert.equal(JSON.parse((await run({ nonce: "d".repeat(48) })).payload).counts.sessions, null);
+  const unreadable = { ...source, db: { ...source.db, collection: () => ({ ...query, limit: () => { throw Error("offline"); } }) } };
+  const missing = await run({ nonce: "e".repeat(48) }, unreadable);
+  assert.equal(JSON.parse(missing.payload).counts.sessions, null);
   value = 0;
   assert.equal(JSON.parse((await run({ nonce: "a".repeat(48) })).payload).counts.sessions, 0);
   value = -1;
