@@ -24,7 +24,9 @@ The PPJ service owns journal writes. Its receiver must authenticate CF, verify t
 
 ## Runtime and release boundary
 
-The normal and protected-preview handlers use **no PPJ transport**. There is no browser endpoint for creating bindings. The emulator injects a synthetic receiver via `firestoreStore` and provisions a scoped link as an administrator. The synthetic draft, attachment and receipt tests do not write to PPJ.
+The production handler has no PPJ transport. The protected `review/cf-2027-simulation-workflow` deployment can pair to a named synthetic PPJ sandbox. Bind three additional secrets only to this Git branch in Preview. Set `CF_REHEARSAL_RECEIVER` to the exact HTTPS sandbox origin plus `/api/observations`. Set `CF_REHEARSAL_RELAY_TOKEN` to the receiver's random 32-byte hex credential. Use an independent random `CF_REHEARSAL_CONTROL` for the private PPJ rehearsal runner. Never put these in a browser, a URL or a public CI job.
+
+The server-only control route accepts bind, inspect and revoke for the fictional exercise, A1 and one existing active monitor. PPJ verifies the assignment and reciprocal versions in its own transaction on every delivery. The browser has no grant creation command. The private PPJ rehearsal runs the actual receiver behind a credential gate, deliberately loses a successful response and verifies the retry. Once that sandbox stops, new CF sessions remain standalone until the next isolated pairing. Rotate the rehearsal credentials and point the branch at the new sandbox before a new run. The ordinary CF emulator suite continues to use a synthetic receiver.
 
 The opt-in server adapter expects one explicitly paired source device per exercise. A trusted provisioning service must authorise an active, time-bounded `RelayLink` at `simulationSessions/{exerciseId}/ppj/link` and increment the assignment version whenever ownership changes. It must revoke the link on withdrawal of access. The PPJ session, incident and unit are mandatory. The patient is explicitly null for a draft. Other devices remain local. The aggregate receipt counters refer to the paired stream.
 
