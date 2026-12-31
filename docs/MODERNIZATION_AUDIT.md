@@ -1,3 +1,5 @@
+> Historical baseline. For the active web review, use [Simulation workflow](REVIEW_SIMULATION.md). Do not deploy from these earlier notes.
+
 # SynapseFacilitator modernization foundation
 
 ## What was changed in this audit ZIP

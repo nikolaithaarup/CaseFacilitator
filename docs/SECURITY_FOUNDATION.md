@@ -1,3 +1,5 @@
+> Historical baseline. For the active web review, use [Simulation workflow](REVIEW_SIMULATION.md). Do not deploy from these earlier notes.
+
 # SynapseFacilitator security and learner-projection foundation
 
 This document describes the version-1 local security foundation. It is not a production-deployment instruction. The checked-in Firebase configuration targets only the reserved demo project ID `demo-synapse-facilitator`, and the external integration adapter is disabled and contains no networking.

@@ -1,3 +1,5 @@
+> Historical baseline. For the active web review, use [Simulation workflow](REVIEW_SIMULATION.md). Do not deploy from these earlier notes.
+
 # Authoritative standalone simulation and session core
 
 This milestone adds a version-1 authoritative application core while preserving the existing standalone instructor workflow and legacy Firebase persistence. It does **not** deploy Firestore rules, replace deployed collections, enable external adapters, or dual-write canonical data.

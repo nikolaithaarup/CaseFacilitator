@@ -35,9 +35,11 @@ export class AuthoritativeSimulationCore {
     private readonly session: CoreSession,
     private readonly scenario: CaseScenario,
     private readonly hlrMode: HlrLevel,
+    private readonly checkpoint?: SimulationState,
   ) {
     if (session.hlrMode !== hlrMode) throw new Error("HLR mode mismatch; no silent fallback is allowed");
-    this.state = createSimulationState(scenario);
+    if (checkpoint && checkpoint.scenarioId !== scenario.id) throw new Error("Invalid checkpoint");
+    this.state = checkpoint ?? createSimulationState(scenario);
   }
 
   ingest(event: AuthoritativeSimulationEvent, processedAtEpochMs = Date.now()): EventAcknowledgement {
@@ -92,6 +94,8 @@ export class AuthoritativeSimulationCore {
     if (!event.eventId || !event.idempotencyKey || !event.correlationId || JSON.stringify(event.payload).length > MAX_PAYLOAD_BYTES) return "MALFORMED_EVENT";
     const member = this.session.members[event.actorId];
     if (!member?.active || member.role !== event.actorRole) return "ACTOR_NOT_AUTHORIZED";
+    if (this.session.lifecycle !== "ACTIVE") return "NOT_RUNNING";
+    if (event.eventType === "LEARNER_ACTION" && event.actorRole !== "LEARNER_UNIT") return "LEARNER_REQUIRED";
     if (event.eventType === "SIMULATION_COMMAND" && !mayControlPatient(this.session, event.actorId)) return "CONTROL_NOT_AUTHORIZED";
     if (event.eventType.startsWith("MONITOR") && event.actorRole !== "MONITOR_DEVICE") return "MONITOR_ROLE_REQUIRED";
     if (event.eventType.startsWith("MONITOR") && !ALLOWED_MONITOR_TYPES.has(String(event.payload.monitorType))) return "MONITOR_TYPE_NOT_ALLOWED";
@@ -101,7 +105,7 @@ export class AuthoritativeSimulationCore {
   }
 
   private rebuild(): void {
-    let state = createSimulationState(this.scenario);
+    let state = this.checkpoint ?? createSimulationState(this.scenario);
     const feedback: string[] = [];
     for (const event of this.events) {
       const command = event.payload.command!;

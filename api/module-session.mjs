@@ -4,8 +4,10 @@ import {
   decodeSession,
   json,
   requireActiveFacilitatorGrant,
+  setSessionCookie,
   Timestamp,
 } from "./_lib/bridge.mjs";
+import { applyFacilitatorRenewal, deactivateExactFacilitatorGrant, FacilitatorRenewalError, requestFacilitatorRenewal, shouldRenewFacilitator } from "./_lib/lease-renewal.mjs";
 
 export default async function handler(req, res) {
   if (req.method === "DELETE") {
@@ -22,11 +24,31 @@ export default async function handler(req, res) {
   }
   try {
     const { auth, db } = admin();
-    const session = stored.session;
+    let session = stored.session;
     const validation = await requireActiveFacilitatorGrant(db, session);
     if (!validation.ok) {
       clearSessionCookie(res);
       return json(res, validation.status, { error: validation.error });
+    }
+    if (process.env.FACILITATOR_LEASE_RENEWAL_ENABLED === "true" && shouldRenewFacilitator(session)) {
+      const timestamp = (millis) => Timestamp.fromMillis(millis);
+      try {
+        const secret = process.env.FACILITATOR_MODULE_SERVICE_SECRET;
+        const portal = process.env.SYNAPSE_PORTAL_INTERNAL_URL || process.env.SYNAPSE_PORTAL_URL || "https://portal.synapsestudio.dk";
+        const response = await requestFacilitatorRenewal(session, { portal, secret });
+        session = await applyFacilitatorRenewal({ db, session, response, secret, timestamp });
+        // Refresh the existing signed cookie, not the identity or exercise.
+        setSessionCookie(res, { product: "FACILITATOR", session });
+      } catch (error) {
+        if (error instanceof FacilitatorRenewalError && [401, 403].includes(error.status)) {
+          await deactivateExactFacilitatorGrant({ db, session, timestamp }).catch(() => undefined);
+          clearSessionCookie(res);
+          return json(res, error.status, { error: "GRANT_REVOKED_OR_EXPIRED" });
+        }
+        // Retrying the same still-live lease is safe after an uncertain
+        // response. Do not silently mint a longer local lease on outage.
+        return json(res, 503, { error: "PORTAL_RENEWAL_UNAVAILABLE" });
+      }
     }
     await db.doc(`facilitatorAccessGrants/${session.firebaseUid}`).update({
       lastValidatedAt: Timestamp.now(),

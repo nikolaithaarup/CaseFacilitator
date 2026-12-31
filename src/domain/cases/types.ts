@@ -18,13 +18,13 @@ export type MedicationType = "drug" | "oxygen";
 export type AssistanceChoice = "EKSTRA_AMBULANCE" | "AKUTBIL" | "LAEGEBIL";
 export type Screen = "home" | "caseList" | "caseDetail" | "summary";
 
+// An omitted observation is unavailable. Numeric zero is an explicit scenario value.
 export interface PatientVitals {
-  hr: number;
-  rr: number;
-  btSys: number;
-  btDia: number;
-  spo2: number;
-  // Older case definitions may not contain all monitor values.
+  hr?: number;
+  rr?: number;
+  btSys?: number;
+  btDia?: number;
+  spo2?: number;
   etco2?: number;
   temp?: number;
   bs?: number;

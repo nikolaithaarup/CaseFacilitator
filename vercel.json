@@ -3,6 +3,10 @@
   "framework": null,
   "buildCommand": "npm run build:web",
   "outputDirectory": "dist",
+  "functions": {
+    "api/simulation.mjs": { "regions": ["fra1"] },
+    "api/rehearsal.mjs": { "regions": ["fra1"] }
+  },
   "rewrites": [
     {
       "source": "/((?!api/|_expo/|assets/|favicon\\.ico|favicon\\.png).*)",

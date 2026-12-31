@@ -13,8 +13,12 @@
     "test:rules": "firebase emulators:exec --only firestore --project demo-synapse-facilitator \"node --test tests/firestore.rules.test.cjs\"",
     "emulators": "firebase emulators:start --only auth,firestore --project demo-synapse-facilitator",
     "verify:web": "expo export --platform web --output-dir .expo/web-export",
-    "build:web": "expo export --platform web --output-dir dist",
-    "verify": "npm run typecheck && npm run lint && npm test && npm run build:web"
+    "build:web": "node scripts/web-build.cjs",
+    "verify": "npm run typecheck && npm run lint && npm test && npm run build:web",
+    "compile:tests": "esbuild tests/gateway.test.ts tests/relay.test.ts tests/browser-server.ts --bundle --packages=external --platform=node --format=cjs --out-extension:.js=.cjs --outdir=.expo/gw",
+    "test:gateway": "node --test --test-concurrency=1 tests/firestore.rules.test.cjs tests/lease-renewal.test.mjs tests/lease-renewal.emulator.mjs .expo/gw/*.test.cjs",
+    "test:simulation": "npm run compile:tests && firebase emulators:exec --only firestore --project demo-synapse-facilitator \"npm run test:gateway && node tests/browsers.cjs\"",
+    "prelint": "node scripts/gateway-build.cjs"
   },
   "dependencies": {
     "@expo/metro-runtime": "~6.1.2",
@@ -40,6 +44,7 @@
     "expo-web-browser": "~15.0.11",
     "firebase": "^12.7.0",
     "firebase-admin": "^13.6.0",
+    "pg": "8.22.0",
     "react": "19.1.0",
     "react-dom": "19.1.0",
     "react-native": "0.81.5",
@@ -54,12 +59,15 @@
   "devDependencies": {
     "@firebase/rules-unit-testing": "^5.0.1",
     "@types/jest": "29.5.14",
+    "@types/pg": "8.23.1",
     "@types/react": "~19.1.0",
+    "esbuild": "0.25.12",
     "eslint": "^9.39.5",
     "eslint-config-expo": "~10.0.0",
     "firebase-tools": "^15.24.0",
     "jest": "~29.7.0",
     "jest-expo": "~54.0.17",
+    "playwright": "1.56.1",
     "react-test-renderer": "19.1.0",
     "ts-node": "^10.9.2",
     "typescript": "~5.9.2"

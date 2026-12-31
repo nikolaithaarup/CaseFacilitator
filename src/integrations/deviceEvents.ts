@@ -45,6 +45,8 @@ export type CanonicalDeviceEvent = {
 };
 
 function finiteOrNull(value: unknown): number | null {
+  // Number(null), Number("") and Number(false) all give a spurious zero.
+  if (typeof value !== "number" && (typeof value !== "string" || !value.trim())) return null;
   const candidate = typeof value === "number" ? value : Number(value);
   return Number.isFinite(candidate) ? candidate : null;
 }
@@ -59,6 +61,8 @@ function stableEventId(sessionId: string, type: string, measuredAtEpochMs: numbe
 }
 
 export function buildCanonicalDeviceEvent(params: {
+  /** Accepted capture ID. Legacy callers retain the original timestamp key. */
+  eventId?: string;
   sessionId: string;
   type: FacilitatorDefibEventType;
   payload: Record<string, unknown>;
@@ -67,7 +71,7 @@ export function buildCanonicalDeviceEvent(params: {
   sourceDeviceId?: string;
 }): CanonicalDeviceEvent {
   const { sessionId, type, payload, measuredAtEpochMs } = params;
-  const eventId = stableEventId(sessionId, type, measuredAtEpochMs);
+  const eventId = params.eventId ?? stableEventId(sessionId, type, measuredAtEpochMs);
   const rhythm = textOrEmpty(payload.ekgKey ?? payload.rhythmKey);
 
   const values: CanonicalObservationValues = {
@@ -75,7 +79,7 @@ export function buildCanonicalDeviceEvent(params: {
     systolicMmHg: type === "DEFIB_NIBP" ? finiteOrNull(payload.btSys) : null,
     diastolicMmHg: type === "DEFIB_NIBP" ? finiteOrNull(payload.btDia) : null,
     spo2Percent: type === "DEFIB_SAT" ? finiteOrNull(payload.spo2) : null,
-    respiratoryRatePerMin: null,
+    respiratoryRatePerMin: type === "DEFIB_ETCO2" ? finiteOrNull(payload.rr) : null,
     etco2Kpa: type === "DEFIB_ETCO2" ? finiteOrNull(payload.etco2) : null,
     temperatureCelsius: type === "DEFIB_TEMP" ? finiteOrNull(payload.temp) : null,
     bloodGlucoseMmolL: type === "DEFIB_BS" ? finiteOrNull(payload.bs) : null,

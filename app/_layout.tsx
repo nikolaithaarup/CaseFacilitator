@@ -35,6 +35,8 @@ export const unstable_settings = {
 SplashScreen.preventAutoHideAsync();
 
 export default function RootLayout() {
+  const [mounted, mount] = useState(false);
+  useEffect(() => mount(true), []);
   const [loaded, error] = useFonts({
     SpaceMono: require("../assets/fonts/SpaceMono-Regular.ttf"),
     ...FontAwesome.font,
@@ -48,7 +50,7 @@ export default function RootLayout() {
     if (loaded) SplashScreen.hideAsync();
   }, [loaded]);
 
-  if (!loaded) return null;
+  if (!mounted || !loaded) return null;
 
   return <RootLayoutNav />;
 }
@@ -60,7 +62,8 @@ function RootLayoutNav() {
     sessionId?: string | string[];
   }>();
   const isLaunchCallback = pathname === "/launch/callback";
-  const isDefibJoin = isValidDefibJoinRequest(
+  const rehearsal=process.env.EXPO_PUBLIC_CF_REHEARSAL==='true'
+  const isDefibJoin = (pathname==='/join'&&params.role==='learner'&&typeof params.sessionId==='string'&&/^[a-zA-Z0-9_-]{16,96}$/.test(params.sessionId))||isValidDefibJoinRequest(
     pathname,
     params.sessionId,
     params.role,
@@ -70,7 +73,7 @@ function RootLayoutNav() {
   const [connectionIssue, setConnectionIssue] = useState(false);
 
   useEffect(() => {
-    if (isLaunchCallback) return;
+    if (isLaunchCallback||rehearsal) return;
     if (isDefibJoin) {
       setAccessState("TEMPORARY_DEFIB");
       return;
@@ -105,19 +108,19 @@ function RootLayoutNav() {
       active = false;
       if (retry) clearTimeout(retry);
     };
-  }, [isDefibJoin, isLaunchCallback]);
+  }, [isDefibJoin, isLaunchCallback, rehearsal]);
 
   // Losing the authenticated identity (including explicit logout) closes the
   // app gate immediately, rather than waiting for the next 60-second check.
   useEffect(() => {
     if (accessState !== "AUTHORISED_STAFF") return;
     return onAuthStateChanged(auth, (user) => {
-      if (!user) {
+      if (!user||user.uid!==portalSession?.firebaseUid) {
         setPortalSession(null);
         setAccessState("ACCESS_REQUIRED");
       }
     });
-  }, [accessState]);
+  }, [accessState,portalSession?.firebaseUid]);
 
   useEffect(() => {
     if (accessState !== "AUTHORISED_STAFF") return;
@@ -155,7 +158,7 @@ function RootLayoutNav() {
     };
   }, [accessState]);
 
-  if (!isLaunchCallback && accessState === "AUTH_BOOTSTRAPPING") {
+  if (!rehearsal && !isLaunchCallback && accessState === "AUTH_BOOTSTRAPPING") {
     return (
       <View style={gateStyles.page}>
         <ActivityIndicator color="#45d5c3" />
@@ -167,7 +170,7 @@ function RootLayoutNav() {
       </View>
     );
   }
-  if (!isLaunchCallback && accessState === "ACCESS_REQUIRED") {
+  if (!rehearsal && !isLaunchCallback && accessState === "ACCESS_REQUIRED") {
     return <PortalRequiredScreen />;
   }
 
@@ -184,13 +187,9 @@ function RootLayoutNav() {
       <Stack.Screen name="index" />
       <Stack.Screen name="profile" />
       <Stack.Screen name="launch/callback" />
-      {/* only add this if you actually make the route */}
-      {/* <Stack.Screen name="profile-edit" /> */}
+      <Stack.Screen name="join" />
 
-      <Stack.Screen
-        name="modal"
-        options={{ presentation: "modal" }}
-      />
+
         </Stack>
         {connectionIssue ? (
           <View style={gateStyles.connectionBanner}>
