@@ -13,6 +13,18 @@ jobs:
   verify:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_DB: cf_rehearsal
+          POSTGRES_USER: cf_test
+          POSTGRES_PASSWORD: local-only
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U cf_test -d cf_rehearsal"
+          --health-interval 5s --health-timeout 5s --health-retries 10
     env:
       EXPO_PUBLIC_USE_FIREBASE_EMULATORS: "true"
       EXPO_PUBLIC_FIREBASE_EMULATOR_PROJECT_ID: demo-synapse-facilitator
@@ -27,7 +39,12 @@ jobs:
       - run: npm run typecheck
       - run: npm run lint
       - run: npm test
-      - run: node --test tests/bridge.grant.test.mjs
+      - run: node --test tests/bridge.grant.test.mjs tests/paired-control.test.mjs
+      - name: Cold workers, concurrent commands and a durable synthetic outbox
+        env:
+          CF_REHEARSAL_TEST: "true"
+          CF_REHEARSAL_DATABASE_URL: postgresql://cf_test:local-only@127.0.0.1:5432/cf_rehearsal
+        run: node --test tests/rehearsal.test.mjs
       - run: npm run build:web
 
   simulation:

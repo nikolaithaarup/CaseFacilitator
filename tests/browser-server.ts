@@ -4,6 +4,7 @@ import {resolve,extname} from 'node:path'
 import {initializeApp,deleteApp} from 'firebase-admin/app'
 import {getFirestore} from 'firebase-admin/firestore'
 import {endpoint} from '../server/endpoint'
+import {reviewScope} from '../server/rehearsal'
 import {firestoreStore} from '../server/storage'
 import {testPpj} from './relay-harness'
 
@@ -20,7 +21,7 @@ export async function serve(connected:boolean){
     const path=new URL(req.url!,'http://localhost').pathname
     if(path==='/api/simulation'){
       await endpoint(req,res,{admin:never,decodeSession:never},{store,afterJoin:async(id,uid,patientId)=>{
-        if(connected)await ppj.bind(db.doc('simulationSessions/'+id),{organisationId:'demo-org',trainingSessionId:'demo-training',
+        if(connected)await ppj.bind(db.doc('simulationSessions/'+id),{...reviewScope,
           sourceDeviceId:uid,fictionalPatientId:patientId})
       }})
       return

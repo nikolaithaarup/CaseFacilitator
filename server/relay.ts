@@ -22,13 +22,13 @@ const attempts = 4;
 const timeoutMs = 3_000;
 class PermanentTransportError extends Error {}
 
-function sameScope(scope: ExerciseScope, link: RelayLink) {
+export function sameScope(scope: ExerciseScope, link: RelayLink) {
   return scope.organisationId === link.organisationId
     && scope.trainingSessionId === link.trainingSessionId
     && scope.fictionalPatientId === link.fictionalPatientId;
 }
 
-function stillBound(run: Exercise | undefined, link: RelayLink) {
+export function stillBound(run: Exercise | undefined, link: RelayLink) {
   const core = run?.core;
   const source = core?.members[link.sourceDeviceId];
   return core?.fictional === true && core.sessionId === link.exerciseId
@@ -53,17 +53,24 @@ export function stageRelay(
   tx: Transaction, root: DocumentReference, link: RelayLink | null,
   capture: CanonicalDeviceEvent, revision: number,
 ) {
-  if (!link || link.sourceDeviceId !== capture.sourceDeviceId || link.exerciseId !== root.id) return;
+  for (const { id, body } of relayDocuments(root.id, link, capture, revision)) {
+    tx.create(outbox(root).doc(id), body);
+  }
+}
+
+export function relayDocuments(
+  exerciseId: string, link: RelayLink | null, capture: CanonicalDeviceEvent, revision: number,
+) {
+  if (!link || link.sourceDeviceId !== capture.sourceDeviceId || link.exerciseId !== exerciseId) return [];
   let observations: Observation[];
   try {
     observations = projectCapture(link, capture, revision);
   } catch {
     // Preserve the local acquisition even if it cannot be represented in PPJ.
-    tx.create(outbox(root).doc(), { ...failed("INVALID_PROJECTION"), captureId: capture.eventId });
-    return;
+    return [{ id: capture.eventId, body: { ...failed("INVALID_PROJECTION"), captureId: capture.eventId } }];
   }
-  for (const observation of observations) {
-    tx.create(outbox(root).doc(observation.eventId), {
+  return observations.map(observation => ({
+    id: observation.eventId, body: {
       observation,
       scope: {
         organisationId: link.organisationId,
@@ -71,16 +78,33 @@ export function stageRelay(
         fictionalPatientId: link.fictionalPatientId,
       },
       status: "PENDING", attempt: 0, nextAt: 0,
-    });
-  }
+    },
+  }));
 }
 
-interface Pending {
+export interface Pending {
   observation: Observation;
   scope: ExerciseScope;
   status: "PENDING";
   attempt: number;
   nextAt: number;
+}
+
+/** Shared lease and grant rules for both transactional stores. */
+export function claimUpdate(
+  exerciseId: string, eventId: string, job: Pending | undefined, link: unknown, run: Exercise | undefined,
+) {
+  const now = Date.now();
+  if (job?.status !== "PENDING" || job.nextAt > now) return null;
+  if (!validLink(link, exerciseId, now) || !sameScope(job.scope, link) || !stillBound(run, link)
+      || !matchesAssignment(link, job.observation) || job.observation.eventId !== eventId) {
+    return failed("STALE_ASSIGNMENT");
+  }
+  if (job.attempt >= attempts) {
+    return failed("DELIVERY_UNCONFIRMED");
+  }
+  const attempt = job.attempt + 1;
+  return { attempt, nextAt: now + timeoutMs * 2 };
 }
 
 /** Claim against the CURRENT binding. I/O is outside the retryable Firestore transaction. */
@@ -89,24 +113,14 @@ async function claim(db: Firestore, root: DocumentReference, ref: DocumentRefere
     const [snapshot, mapping, run] = await tx.getAll(ref, grant(root), truth(root));
     const job = snapshot.data() as Pending | undefined;
     const link = mapping.data();
-    const now = Date.now();
-    if (job?.status !== "PENDING" || job.nextAt > now) return null;
-    if (!validLink(link, root.id, now) || !sameScope(job.scope, link) || !stillBound(run.data() as Exercise, link)
-        || !matchesAssignment(link, job.observation) || job.observation.eventId !== ref.id) {
-      tx.update(ref, failed("STALE_ASSIGNMENT"));
-      return null;
-    }
-    if (job.attempt >= attempts) {
-      tx.update(ref, failed("DELIVERY_UNCONFIRMED"));
-      return null;
-    }
-    const attempt = job.attempt + 1;
-    tx.update(ref, { attempt, nextAt: now + timeoutMs * 2 });
-    return { observation: job.observation, attempt };
+    const update = claimUpdate(root.id, ref.id, job, link, run.data() as Exercise);
+    if (!job || !update) return null;
+    tx.update(ref, update);
+    return "attempt" in update ? { observation: job.observation, attempt: update.attempt } : null;
   });
 }
 
-async function deliver(event: Observation, transport: RelayTransport, attempt: number) {
+export async function deliver(event: Observation, transport: RelayTransport, attempt: number) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {

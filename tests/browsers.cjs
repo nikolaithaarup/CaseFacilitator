@@ -51,7 +51,7 @@ async function run(name,browserType,connected){
   try{
     const lead=await client(url+'/')
     await lead.getByTestId('case-search').waitFor()
-    if(target)await lead.getByText(/Testmiljø|Midlertidig demo/).first().waitFor()
+    if(target)await lead.getByText(/Testmiljø|Beskyttet øvelse/).first().waitFor()
     await shot(lead,'01-library')
     await click(lead,'case-MED_v3_001_STEMI_INFERIOR_MED_HYPOTENSION')
     await lead.getByText('Tilpas patient og forløb',{exact:false}).first().click()

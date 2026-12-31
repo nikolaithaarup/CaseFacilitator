@@ -212,7 +212,7 @@ function WorkspaceView(props: Props) {
   }
   return <div className="cf-app" key={session?.sessionId || "library"} lang="da">
     <Header {...props}/>
-    {props.view.rehearsal && <div className="cf-rehearsal">Midlertidig demo · nulstilles ved servergenstart</div>}
+    {props.view.rehearsal && <div className="cf-rehearsal">Beskyttet øvelse · kun fiktive data</div>}
     {session ? <ExerciseView {...props} session={session} home={home}/> :
       role === "INSTRUCTOR_LEAD" && <Library {...props} template={template}/>}
   </div>;

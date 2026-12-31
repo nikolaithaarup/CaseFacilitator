@@ -1,6 +1,6 @@
 # CaseFacilitator web review
 
-The review branch is for instructors using fictional data. Do not deploy the bundled rules, switch production traffic or provision a PPJ token as part of this review.
+The review branch is for instructors using fictional data. Do not deploy the bundled rules, switch production traffic or provision a live PPJ token as part of this review.
 
 ## How to try it
 
@@ -23,7 +23,8 @@ The review branch is for instructors using fictional data. Do not deploy the bun
 ## Verification and release
 
 - With Node 22 and JDK 21, run npm ci, npm run typecheck, npm run lint, npm test and node --test tests/bridge.grant.test.mjs. Export the normal web app with emulator Firebase configuration. Install Playwright Chromium and WebKit. Export again with CF_BROWSER_TEST=true and run npm run test:simulation. The latter requires the reserved demo project. The browser host refuses a non-loopback Firestore endpoint. It injects synthetic actors and uses the real transaction gateway. Signed Portal grants are exercised separately. No secrets are required.
-- The protected branch preview uses process-local temporary storage with a conspicuous notice. Data can disappear on a restart, scale-out or redeploy. It has no live Portal or Firestore access and no PPJ transport. Its storage is never used as recovery for a real gateway failure. Verify persistence in the emulator suite.
+- The protected branch uses a dedicated synthetic Postgres database named `cf_rehearsal`. Apply `scripts/rehearsal.sql` once there. Give the preview role schema usage and only SELECT, INSERT and UPDATE on the new table. Set `CF_REHEARSAL_DATABASE_URL` only for this branch in Preview. The app requires TLS and a Neon host. Missing configuration stops the request. Each instructor has a separate cookie-scoped history. Closing that profile loses access, while restarting the function preserves records.
+- Use only the bundled fictional material. The database retains synthetic history until the review tenant is retired. No production service uses this database. Run the PostgreSQL workflow with a disposable loopback database to verify process restarts and competing writers.
 - Before a separate production decision, inventory and back up legacy sessions, runs, case changes, organisation boundaries and historical ownership. Rehearse a read-only reconciliation and migration into an isolated copy. Preserve unmapped or shared-device histories for manual reconciliation. Never assign them to the next user. Freeze legacy writers before cutover, compare owner counts and timeline identities, and retain a tested rollback copy. Do not install deny-all rules over the old app. Native routes remain gated pending a separate client migration.
 - Review patient states, source units, educator objectives, transition choices, BLS/ALS visibility and trace limitations with educators. Verify real Portal lease renewal, revoked staff, permissions, training scope, retention and device handoff in an isolated tenant. Measure Firestore polling and history read volume before increasing classroom size. The server deployment gate is CF_CANONICAL_ENABLED. Leave it unset for this review.
 - PPJ delivery requires separate approval of both sides. See [the pinned observation contract](PPJ_RELAY.md). The synthetic receiver models assignment checks and draft attachment. Only PPJ can authorise journal persistence. No PPJ collection is written by CF.

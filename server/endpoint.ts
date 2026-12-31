@@ -4,17 +4,19 @@ import type {FacilitatorBridgeSession} from '../src/services/portalBridge'
 import {gateway,guestIdentity,type Identity,type RequestBody,type Authorizer} from './gateway'
 import {createAuthorizer} from './identity'
 import {check,Denial} from './scenarios'
-import {temporaryStore} from './rehearsal'
+import {isReview,reviewStore,reviewScope} from './rehearsal'
+import type {RelayTransport} from './relay'
 import {firestoreStore,type Storage} from './storage'
 import type {Firestore} from 'firebase-admin/firestore'
+
+export {authenticatedTransport} from './relay'
+export {reviewStore,readReview,bindReview,revokeReview,inspectReview} from './rehearsal'
 
 interface Services {
   decodeSession:(req:IncomingMessage)=>{product:string,session:FacilitatorBridgeSession}|null
   admin:()=>{db:Firestore}
+  transport?:RelayTransport
 }
-
-const review=process.env.VERCEL_ENV==='preview'&&process.env.VERCEL_GIT_COMMIT_REF==='review/cf-2027-simulation-workflow'
-const ephemeral=review?temporaryStore():undefined
 
 export type Sandbox={store:Storage,afterJoin?:(id:string,uid:string,patientId:string)=>Promise<void>}
 
@@ -39,13 +41,14 @@ export async function endpoint(req:IncomingMessage & {body?:unknown},res:ServerR
     let store:Storage
     let authorize:Authorizer
     const guest=typeof proof==='string'?guestIdentity(proof,body.sessionId):null
-    if(ephemeral||sandbox){
-      // A separate fictional tenant for each review browser. The guest capability never grants staff access.
-      store=sandbox?.store??ephemeral!
+    const review=isReview()
+    if(review||sandbox){
+      // Each review browser has a separate synthetic account and history. The guest capability never grants staff access.
+      store=sandbox?.store??reviewStore(services.transport)
       const existing=req.headers.cookie?.match(/(?:^|; *)cf_rehearsal=([a-f0-9]{64})(?:;|$)/)?.[1]
       const key=existing??randomBytes(32).toString('hex')
-      if(!guest&&!existing)res.setHeader('Set-Cookie','cf_rehearsal='+key+'; Path=/; HttpOnly; SameSite=Strict'+(ephemeral?'; Secure':''))
-      identity=guest??{uid:'test_'+createHash('sha256').update(key).digest('hex').slice(0,40),staff:{organisationId:'demo-org',trainingSessionId:'demo-training'}}
+      if(!guest&&!existing)res.setHeader('Set-Cookie','cf_rehearsal='+key+'; Path=/; HttpOnly; SameSite=Strict'+(review?'; Secure':''))
+      identity=guest??{uid:'test_'+createHash('sha256').update(key).digest('hex').slice(0,40),staff:reviewScope}
       authorize=async()=>0
     }else{
       // No automatic migration or fallback to legacy sessions, including in misconfigured previews.
@@ -61,7 +64,7 @@ export async function endpoint(req:IncomingMessage & {body?:unknown},res:ServerR
     if(sandbox?.afterJoin&&body.command?.type==='join'&&result.role==='MONITOR_DEVICE'&&result.session){
       await sandbox.afterJoin(result.session.sessionId,result.uid,result.session.patientId)
     }
-    res.end(JSON.stringify({...result,rehearsal:!!ephemeral}))
+    res.end(JSON.stringify({...result,rehearsal:review}))
   }catch(error){
     const denial=error instanceof Denial?error:null
     res.statusCode=denial?.status??(error instanceof SyntaxError?400:503)
