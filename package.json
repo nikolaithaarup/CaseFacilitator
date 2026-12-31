@@ -16,7 +16,7 @@
     "build:web": "node scripts/web-build.cjs",
     "verify": "npm run typecheck && npm run lint && npm test && npm run build:web",
     "compile:tests": "esbuild tests/gateway.test.ts tests/relay.test.ts tests/browser-server.ts --bundle --packages=external --platform=node --format=cjs --out-extension:.js=.cjs --outdir=.expo/gw",
-    "test:gateway": "node --test --test-concurrency=1 tests/firestore.rules.test.cjs .expo/gw/*.test.cjs",
+    "test:gateway": "node --test --test-concurrency=1 tests/firestore.rules.test.cjs tests/lease-renewal.test.mjs tests/lease-renewal.emulator.mjs .expo/gw/*.test.cjs",
     "test:simulation": "npm run compile:tests && firebase emulators:exec --only firestore --project demo-synapse-facilitator \"npm run test:gateway && node tests/browsers.cjs\"",
     "prelint": "node scripts/gateway-build.cjs"
   },
