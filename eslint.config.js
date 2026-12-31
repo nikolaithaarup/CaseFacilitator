@@ -5,10 +5,10 @@ const globals = require("globals");
 module.exports = defineConfig([
   ...expoConfig,
   {
-    ignores: [".expo/**", "dist/**", "web-build/**", "node_modules/**"],
+    ignores: [".expo/**", "dist/**", "api/_lib/workflow.mjs", "web-build/**", "node_modules/**"],
   },
   {
-    files: ["data/**/*.js", "scripts/**/*.js", "tools/**/*.js", "tests/**/*.cjs"],
+    files: ["data/**/*.js", "scripts/**/*.js", "tools/**/*.js", "tests/**/*.cjs","scripts/**/*.cjs"],
     languageOptions: { globals: globals.node },
   },
   {

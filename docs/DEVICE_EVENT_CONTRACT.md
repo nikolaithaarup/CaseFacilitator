@@ -1,3 +1,5 @@
+> Historical baseline. For the active web review, use [Simulation workflow](REVIEW_SIMULATION.md). Do not deploy from these earlier notes.
+
 # Canonical simulated device events
 
 `src/integrations/deviceEvents.ts` defines the first stable Facilitator-side device contract.

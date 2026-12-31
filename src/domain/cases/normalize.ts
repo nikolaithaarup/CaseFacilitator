@@ -30,7 +30,7 @@ function asFiniteNumber(value: unknown, fallback: number): number {
 }
 
 function optionalFiniteNumber(value: unknown): number | undefined {
-  if (value === null || value === undefined || value === "") return undefined;
+  if (typeof value !== "number" && (typeof value !== "string" || !value.trim())) return undefined;
   const number = typeof value === "number" ? value : Number(value);
   return Number.isFinite(number) ? number : undefined;
 }
@@ -50,11 +50,11 @@ function normalizeVitals(value: unknown): PatientVitals {
   const raw = asRecord(value);
   const temp = optionalFiniteNumber(raw.temp) ?? optionalFiniteNumber(raw.tempC);
   return {
-    hr: asFiniteNumber(raw.hr, 0),
-    rr: asFiniteNumber(raw.rr, 0),
-    btSys: asFiniteNumber(raw.btSys, 0),
-    btDia: asFiniteNumber(raw.btDia, 0),
-    spo2: asFiniteNumber(raw.spo2, 0),
+    ...optionalNumberProperty("hr", raw.hr),
+    ...optionalNumberProperty("rr", raw.rr),
+    ...optionalNumberProperty("btSys", raw.btSys),
+    ...optionalNumberProperty("btDia", raw.btDia),
+    ...optionalNumberProperty("spo2", raw.spo2),
     ...optionalNumberProperty("etco2", raw.etco2),
     ...(temp === undefined ? {} : { temp }),
     ...optionalNumberProperty("bs", raw.bs),

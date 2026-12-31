@@ -44,6 +44,7 @@ function assertLead(session: CoreSession, actorUid: string): void {
 
 export function joinSessionCore(session: CoreSession, member: CoreMember): CoreSession {
   const existing = session.members[member.uid];
+  if (existing && !existing.active) throw new Error("Member revoked");
   if (existing?.active) {
     if (existing.role !== member.role || existing.unitId !== member.unitId) {
       throw new Error("Membership conflict");

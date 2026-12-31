@@ -33,6 +33,7 @@ export function verifyServiceBearer(req, secretName) {
 }
 
 export function admin() {
+  if (process.env.VERCEL_ENV === "preview") throw new Error("Live services disabled in review");
   if (!getApps().length) {
     const raw = required("FIREBASE_SERVICE_ACCOUNT_JSON");
     initializeApp({ credential: cert(JSON.parse(raw)) });
@@ -78,7 +79,7 @@ export function decodeSession(req) {
   const value = JSON.parse(Buffer.from(encoded, "base64url").toString("utf8"));
   if (
     !value?.session?.leaseExpiresAt ||
-    Date.parse(value.session.leaseExpiresAt) <= Date.now()
+    !(Date.parse(value.session.leaseExpiresAt) > Date.now())
   )
     return null;
   return value;
@@ -146,6 +147,7 @@ export async function redeemWithPortal({
   modulePath,
   secretName,
 }) {
+  if (process.env.VERCEL_ENV === "preview") throw new Error("Live services disabled in review");
   const portal = (
     process.env.SYNAPSE_PORTAL_INTERNAL_URL ||
     process.env.SYNAPSE_PORTAL_URL ||

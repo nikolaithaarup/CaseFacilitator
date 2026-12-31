@@ -30,7 +30,9 @@ describe("session lifecycle", () => {
     expect(canTransitionSession("PREPARING", "OPEN")).toBe(true);
     expect(transitionSession("OPEN", "ACTIVE")).toBe("ACTIVE");
     expect(transitionSession("ACTIVE", "FINISHED")).toBe("FINISHED");
-    expect(transitionSession("FINISHED", "ACTIVE")).toBe("ACTIVE");
+    expect(() => transitionSession("FINISHED", "ACTIVE")).toThrow();
+    expect(transitionSession("ACTIVE", "PAUSED")).toBe("PAUSED");
+    expect(transitionSession("PAUSED", "ACTIVE")).toBe("ACTIVE");
     expect(transitionSession("FINISHED", "ARCHIVED")).toBe("ARCHIVED");
   });
 
