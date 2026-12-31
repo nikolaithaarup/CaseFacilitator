@@ -88,11 +88,20 @@ async function run(name,browserType,connected){
     await click(lead,'start')
     if(!target)await button(lead,'Prøv igen').click()
     await lead.getByTestId('pause').waitFor()
+    const learnerAction=learner.waitForResponse(r=>new URL(r.url()).pathname==='/api/simulation'&&r.request().method()==='POST'&&!!r.request().postDataJSON().command)
     await click(learner,'action-A_JAW_CHIN_LIFT')
+    const learnerAcknowledgement=await (await learnerAction).json()
+    assert.equal(learnerAcknowledgement.ack.status,'ACCEPTED')
     await learner.locator('.cf-recent').getByText(/Kæbeløft/).waitFor()
     await lead.locator('.cf-last').getByText(/Kæbeløft/).waitFor()
     await shot(lead,'03-run')
     assert.doesNotMatch(await learner.locator('body').innerText(),/STEMI|S_GOOD|S_BAD|SINUS|Vasodilatation/i)
+    // The learner just changed the shared revision. A rendered monitor may
+    // still be one poll behind even though the lead received the action.
+    // Wait for the monitor's own next request to prove it applied that
+    // revision, rather than automatically retrying a rejected power command.
+    await monitor.waitForRequest(r=>new URL(r.url()).pathname==='/api/simulation'&&r.method()==='POST'&&
+      (r.postDataJSON().knownRevision??-1)>=learnerAcknowledgement.ack.revision)
     await button(monitor,'Tænd').click()
     await enabled(button(monitor,'SpO₂'))
     if(connected)host.ppj.loseNextResponse=true
